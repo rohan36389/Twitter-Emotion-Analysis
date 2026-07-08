@@ -11,7 +11,7 @@ st.markdown("Analyze emotions from **Text** and **Images** using a fused AI mode
 # Sidebar for configuration
 with st.sidebar:
     st.header("Settings")
-    api_url = st.text_input("Backend API URL", "http://localhost:8000/analyze_multimodal")
+    api_url = st.text_input("Backend API URL", "http://localhost:8001/analyze_multimodal")
 
 col1, col2 = st.columns(2)
 
@@ -75,23 +75,24 @@ if analyze_btn:
 
 # New Hashtag Analysis Feature
 st.divider()
-st.header("🔍 Hashtag Emotion Trend")
-st.markdown("Analyze the collective emotion of recent tweets for a specific hashtag.")
+st.header("🔍 Topic Emotion Trend")
+st.info("Demo Mode: using realistic simulated social media data.")
+st.markdown("Analyze the collective emotion of recent social media posts for a specific topic.")
 
 h_col1, h_col2 = st.columns([1, 2])
 
 with h_col1:
-    h_tag = st.text_input("Enter Hashtag", placeholder="#AI")
-    h_count = st.slider("Number of tweets to analyze", 5, 50, 10)
-    h_analyze_btn = st.button("Analyze Hashtag", type="secondary")
+    h_tag = st.text_input("Enter Topic/Hashtag", placeholder="ChatGPT")
+    h_count = st.slider("Number of posts to analyze", 5, 50, 10)
+    h_analyze_btn = st.button("Analyze Topic", type="secondary")
 
 if h_analyze_btn:
     if not h_tag:
-        st.warning("Please enter a hashtag.")
+        st.warning("Please enter a topic.")
     else:
-        with st.spinner(f"Scraping and analyzing tweets for {h_tag}..."):
+        with st.spinner(f"Fetching and analyzing posts for {h_tag}..."):
             try:
-                h_response = requests.post("http://localhost:8000/analyze_hashtag", json={"hashtag": h_tag, "count": h_count})
+                h_response = requests.post("http://localhost:8001/analyze_hashtag", json={"hashtag": h_tag, "count": h_count})
                 if h_response.status_code == 200:
                     h_result = h_response.json()
                     

@@ -1,20 +1,11 @@
-# Force UTF-8 encoding for stdout/stderr to avoid Windows charmap errors
-# sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
-# sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8')
-
 import sys
 import io
-
-# Force UTF-8 encoding for stdout/stderr to avoid Windows charmap errors
-# safer approach for Python 3.7+
 try:
     if sys.stdout.encoding != 'utf-8':
         sys.stdout.reconfigure(encoding='utf-8')
     if sys.stderr.encoding != 'utf-8':
         sys.stderr.reconfigure(encoding='utf-8')
 except AttributeError:
-    # Fallback for older python or wrapped streams that don't support reconfigure
-    # We just ignore if we can't fix it to avoid crashing
     pass
 
 from fastapi import FastAPI, File, UploadFile, Form, HTTPException
@@ -30,24 +21,13 @@ import io
 import json
 from typing import Optional
 import asyncio
-
-# Import our custom modules
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 import torch.nn.functional as F
-
-# Import new image emotion logic
-# We import inside function or globally? Globally is fine.
-# Note: image_emotion depends on deepface/transformers which might be loading heavy models.
-# To avoid slow startup if not needed, we can lazy load, but for production usually eager load is better.
 import image_emotion
 import threading
-from ntscraper import Nitter
 import tweet_utils
-
-# Initialize Nitter scraper
-nitter_scraper = Nitter()
-
-# Lazy load models in background to not block startup
+from services.mock_data_service import MockDataService
+mock_service = MockDataService()
 def load_models_background():
     print("Background modeling loading started...")
     try:
@@ -85,7 +65,7 @@ async def startup_event():
     threading.Thread(target=load_models_background, daemon=True).start()
     
     print("Loading Text Emotion Model...")
-    model_path = "trained_emotion_model"
+    model_path = "j-hartmann/emotion-english-distilroberta-base"
     try:
         from transformers.models.auto.tokenization_auto import AutoTokenizer
         from transformers.models.auto.modeling_auto import AutoModelForSequenceClassification
@@ -209,27 +189,6 @@ async def analyze_multimodal(
         return JSONResponse(status_code=500, content={"error": str(e)})
 
 
-def generate_mock_tweets(hashtag: str, count: int):
-    """Generates simulated tweets for demonstration when scraping fails."""
-    base_tweets = [
-        f"Just started learning about #{hashtag} and it's absolutely amazing! Highly recommend it.",
-        f"I'm so frustrated with the latest update in #{hashtag}. It broke all my code. 😡",
-        f"Does anyone have good resources for #{hashtag}? Feeling a bit confused.",
-        f"Wow, the community around #{hashtag} is so supportive and helpful! Love it.",
-        f"Another day, another bug in #{hashtag}... I'm exhausted.",
-        f"Can't believe how fast #{hashtag} is growing. The new features are incredible!",
-        f"Feeling indifferent about #{hashtag}. It's okay, but nothing special.",
-        f"Yesss! Finally solved that #{hashtag} issue that's been bugging me for days! 🎉",
-        f"I'm terrified of the upcoming breaking changes in #{hashtag}. This is going to be a nightmare to migrate.",
-        f"Just published my first open source contribution to #project using #{hashtag}!"
-    ]
-    import random
-    # Select randomly up to count, if count > len, just repeat some
-    result = []
-    for _ in range(count):
-        result.append({"text": random.choice(base_tweets)})
-    return result
-
 @app.post("/analyze_hashtag")
 async def analyze_hashtag(request: dict):
     hashtag = request.get("hashtag", "").strip()
@@ -241,27 +200,20 @@ async def analyze_hashtag(request: dict):
     # Remove # if present for the scraper
     search_term = hashtag.lstrip("#")
     
-    print(f"Scraping hashtag: {search_term} (count: {count})")
+    print(f"Fetching posts for topic: {search_term} (count: {count}) using MockDataService")
     
     try:
-        # Fetch tweets using Nitter
-        # We try auto-selection first, if it fails we might want more robust retry logic
-        scraped_data = nitter_scraper.get_tweets(search_term, mode="hashtag", number=count)
-        tweets = scraped_data.get('tweets', [])
+        # Fetch posts using MockDataService (acts as a stand-in for RedditService)
+        tweets = mock_service.get_posts(search_term, count=count)
         
         if not tweets:
-            print("Nitter returned no tweets. Using simulated fallback data for demonstration.")
-            # Fallback to simulated data since Nitter search is currently broken globally
-            tweets = generate_mock_tweets(search_term, count)
-            
-            if not tweets:
-                return JSONResponse({
-                    "hashtag": hashtag,
-                    "total_analyzed": 0,
-                    "emotions_summary": {},
-                    "emotions_percentage": {},
-                    "message": "No tweets found for this hashtag, and simulated data generation failed."
-                })
+            return JSONResponse({
+                "hashtag": hashtag,
+                "total_analyzed": 0,
+                "emotions_summary": {},
+                "emotions_percentage": {},
+                "message": "No posts found for this hashtag, and simulated data generation failed."
+            })
             
         results = []
         emotion_counts = {}
@@ -448,4 +400,4 @@ def read_root():
     return {"message": "Multimodal Emotion Analysis API is running."}
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host="0.0.0.0", port=8001)

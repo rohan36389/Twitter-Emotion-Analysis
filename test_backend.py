@@ -11,7 +11,7 @@ def create_dummy_image():
     return buf
 
 def test_api():
-    url = "http://localhost:8000/analyze_multimodal"
+    url = "http://localhost:8001/analyze_multimodal"
     text = "I am delightful!"
     
     print(f"Testing API at {url}...")
